@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Love Arcade</title>
+<meta name="claude:search" content="A romantic mini-game arcade. Create an account, then play 10 small games: memory match, tic-tac-toe, snake, whack-a-heart, number guess, rock paper scissors, love quiz, reaction test, Simon and word scramble. Pink, cozy look.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff0f5;--card:#fff;--tx:#3a1a28;--ac:#e0457b;--mu:#8a5a6e;--bd:#f6c9d9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1018;--card:#2c1824;--tx:#ffe6ef;--ac:#ff6b9d;--mu:#c79ab0;--bd:#4a2a3b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1d1018;--card:#2c1824;--tx:#ffe6ef;--ac:#ff6b9d;--mu:#c79ab0;--bd:#4a2a3b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Georgia,"Times New Roman",serif;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:2.2rem;margin:.2em 0;color:var(--ac);letter-spacing:-.5px}
+h2{margin:.2em 0}
+p{margin:.4em 0}
+.mu{color:var(--mu)}
+.hide{display:none!important}
+.box{background:var(--card);border:2px solid var(--bd);border-radius:18px;padding:20px;margin-top:16px}
+input{width:100%;padding:12px;margin:6px 0;border:2px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--tx);font:inherit}
+input:focus,button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:bold;cursor:pointer;margin:6px 6px 6px 0}
+.btn.ghost{background:transparent;color:var(--ac);border:2px solid var(--ac)}
+.btn.big{width:100%;height:160px;font-size:1.4rem}
+.tabs{display:flex;gap:8px}
+.err{color:#d6336c;min-height:1.4em}
+.lobby{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px}
+.gc{background:var(--card);border:2px solid var(--bd);border-radius:18px;padding:16px 10px;text-align:center;cursor:pointer;font:inherit;color:var(--tx)}
+.gc:hover{border-color:var(--ac)}
+.gc b{display:block;font-size:1.05rem}
+.gc span.e{font-size:2.4rem;display:block}
+.gc small{color:var(--mu)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.st{font-size:1.15rem;min-height:1.6em}
+.grid{display:grid;gap:8px;max-width:340px;margin:12px auto}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:340px;margin:12px auto}
+.cell{aspect-ratio:1;font-size:2rem;background:var(--bg);border:2px solid var(--bd);border-radius:14px;cursor:pointer;color:var(--tx)}
+.cell:disabled{opacity:.7}
+.row{display:flex;gap:10px;justify-content:center;margin:12px 0}
+.row .cell{width:90px}
+.col{display:flex;flex-direction:column;gap:8px}
+.col .btn{margin:0;text-align:left}
+canvas{display:block;margin:10px auto;max-width:100%;border-radius:14px;touch-action:none}
+.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center}
+.pad button{height:48px;border-radius:12px;border:2px solid var(--bd);background:var(--card);color:var(--tx);font-size:1.2rem}
+.shake{animation:sh .4s ease-in-out 3}@keyframes sh{50%{transform:translateY(-24px) rotate(-14deg)}}.arena{font-size:3.6rem;gap:30px;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body><main>
+
+<section id="auth">
+ <h1>Love Arcade 💕</h1>
+ <p class="mu">Your own little game room. Create an account to get in.</p>
+ <div class="box">
+  <div class="tabs"><button class="btn" id="tUp">Sign up</button><button class="btn ghost" id="tIn">Log in</button></div>
+  <input id="n" placeholder="Your name" autocomplete="name">
+  <input id="e" type="email" placeholder="Email" autocomplete="email">
+  <input id="p" type="password" placeholder="Password (4+ characters)" autocomplete="current-password">
+  <p class="err" id="er"></p>
+  <button class="btn" id="go">Create account</button>
+  <p class="mu" style="font-size:.85rem">Accounts are saved only in this browser, on this device.</p>
+ </div>
+</section>
+
+<section id="lobby" class="hide">
+ <div class="top"><div><h1 id="hi"></h1><p class="mu" id="note"></p></div><button class="btn ghost" id="out">Log out</button></div>
+ <div class="lobby" id="list"></div>
+</section>
+
+<section id="game" class="hide">
+ <div class="top"><button class="btn ghost" id="back">Back to games</button><button class="btn" id="again">Play again</button></div>
+ <div class="box"><h2 id="gt"></h2><div id="g"></div></div>
+</section>
+
+<script>
+const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const $=s=>document.querySelector(s);
+const NOTE='I love you because I love you 💕';
+const DEFAULT_PICS=['us1.jpg','us2.jpg','us3.jpg'];
+let me=null,clean=[],cur=null,mode='up';
+const on=(t,e,f)=>{t.addEventListener(e,f);clean.push(()=>t.removeEventListener(e,f))};
+const tm=(f,ms)=>{const i=setInterval(f,ms);clean.push(()=>clearInterval(i));return i};
+const to=(f,ms)=>{const i=setTimeout(f,ms);clean.push(()=>clearTimeout(i));return i};
+const say=(el,t)=>{el.querySelector('.st').textContent=t};
+const mk=(p,c,t,f)=>{const b=document.createElement('button');b.className=c;if(t)b.textContent=t;if(f)b.onclick=f;p.append(b);return b};
+const H=async p=>window.crypto&&crypto.subtle?[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p)))].map(x=>x.toString(16).padStart(2,'0')).join(''):btoa(p);
+const best=id=>ld('la_s_'+me.email,{})[id];
+function rec(id,v,hi=1){const s=ld('la_s_'+me.email,{});if(s[id]==null||(hi?v>s[id]:v<s[id])){s[id]=v;sv('la_s_'+me.email,s)}}
+const show=id=>['auth','lobby','game'].forEach(x=>$('#'+x).classList.toggle('hide',x!=id));
+
+/* ---------- auth ---------- */
+function setMode(m){mode=m;$('#n').classList.toggle('hide',m=='in');$('#go').textContent=m=='up'?'Create account':'Log in';$('#tUp').className='btn'+(m=='up'?'':' ghost');$('#tIn').className='btn'+(m=='in'?'':' ghost');$('#er').textContent='';$('#er').style.color=''}
+$('#tUp').onclick=()=>setMode('up');$('#tIn').onclick=()=>setMode('in');
+$('#go').onclick=async()=>{
+ const n=$('#n').value.trim(),e=$('#e').value.trim().toLowerCase(),p=$('#p').value,er=t=>$('#er').textContent=t,u=ld('la_users',{});
+ if(!/\S+@\S+\.\S+/.test(e)||p.length<4||(mode=='up'&&!n))return er('Fill in every field. The password needs 4 or more characters.');
+ if(mode=='up'){if(u[e])return er('This email already has an account. Switch to Log in.');u[e]={n,h:await H(p)};sv('la_users',u);setMode('in');$('#p').value='';$('#er').textContent='Sign up complete! 🎉 Now log in to continue.';$('#er').style.color='#2fb36d';$('#p').focus()}
+ else{if(!u[e]||u[e].h!=await H(p))return er('Wrong email or password.');start(e,u[e].n)}
+};
+function start(e,n){me={email:e,name:n};sv('la_cur',e);lobby()}
+$('#out').onclick=()=>{sv('la_cur',null);me=null;show('auth')};
+
+/* ---------- lobby ---------- */
+const G=[
+ {id:'mem',n:'Memory Match',e:'🃏',f:memory,hi:0,u:' moves'},
+ {id:'ttt',n:'Tic-Tac-Toe',e:'❌',f:ttt,hi:1,u:' wins'},
+ {id:'snake',n:'Strawberry Snake',e:'🐍',f:snake,hi:1,u:' pts'},
+ {id:'whack',n:'Catch the Hearts',e:'💖',f:whack,hi:1,u:' hearts'},
+ {id:'guess',n:'Number Guess',e:'🔢',f:guess,hi:1,u:' tries left'},
+ {id:'rps',n:'Rock Paper Scissors',e:'✌️',f:rps,hi:1,u:' wins'},
+ {id:'knows',n:'How well do you know me?',e:'💘',f:knows,hi:1,u:'/6'},
+ {id:'quiz',n:'Love Quiz',e:'💌',f:quiz,hi:1,u:'/5'},
+ {id:'react',n:'Reaction Test',e:'⚡',f:react,hi:0,u:' ms'},
+ {id:'simon',n:'Simon Says',e:'🎨',f:simon,hi:1,u:' levels'},
+ {id:'scr',n:'Word Scramble',e:'🔤',f:scr,hi:1,u:'/5'},
+ {id:'slide',n:'Sliding Puzzle',e:'🧩',f:slide,hi:0,u:' moves'}
+];
+function lobby(){
+ clean.forEach(f=>f());clean=[];
+ $('#hi').textContent='Hi, '+me.name+' 💕';$('#note').textContent=NOTE;
+ const l=$('#list');l.innerHTML='';
+ G.forEach(g=>{const b=mk(l,'gc','',()=>open(g));const v=best(g.id);b.innerHTML=`<span class="e">${g.e}</span><b>${g.n}</b><small>${v==null?'Not played yet':'Best: '+v+g.u}</small>`});
+ show('lobby');
+}
+function open(g){
+ clean.forEach(f=>f());clean=[];cur=g;$('#gt').textContent=g.e+' '+g.n;
+ const el=$('#g');el.innerHTML='<p class="st"></p>';show('game');g.f(el);
+}
+$('#back').onclick=lobby;$('#again').onclick=()=>open(cur);
+
+/* ---------- games ---------- */
+function memory(el){
+ const E=['💖','🌹','🍓','🐱','🌙','⭐','🍫','🦋'];let o=[],lock=0,m=0,f=0;
+ el.innerHTML='<p class="st">Moves: 0</p><div class="grid4"></div>';const gr=el.querySelector('.grid4');
+ [...E,...E].sort(()=>Math.random()-.5).forEach(e=>{const b=mk(gr,'cell','',()=>{
+  if(lock||b.textContent||b.disabled)return;b.textContent=e;o.push(b);
+  if(o.length==2){m++;say(el,'Moves: '+m);
+   if(o[0].textContent==o[1].textContent){o.forEach(x=>x.disabled=1);f++;o=[];if(f==8){say(el,'All matched in '+m+' moves! 💖');rec('mem',m,0)}}
+   else{lock=1;to(()=>{o.forEach(x=>x.textContent='');o=[];lock=0},700)}}
+ })})}
+
+function ttt(el){
+ let b=Array(9).fill(''),over=0,t=0;
+ el.innerHTML='<p class="st">Player 1’s turn (✕)</p><div class="grid g3"></div>';const g=el.querySelector('.g3');
+ const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+ const w=p=>L.some(l=>l.every(i=>b[i]==p)),draw=()=>b.forEach((v,i)=>g.children[i].textContent=v);
+
+ for(let i=0;i<9;i++)mk(g,'cell','',()=>{
+  if(over||b[i])return;const p=t?'○':'✕';b[i]=p;draw();
+  if(w(p)){over=1;say(el,(t?'Player 2':'Player 1')+' won! 🎉');rec('ttt',(best('ttt')||0)+1);return}
+  if(!b.includes('')){over=1;say(el,'A draw 🤝');return}
+  t=1-t;say(el,t?'Player 2’s turn (○)':'Player 1’s turn (✕)');
+  
+ })}
+
+function snake(el){
+ el.innerHTML='<p class="st">Score: 0. Walls wrap around. Use arrow keys, swipe, or the buttons.</p><canvas width="300" height="300"></canvas><div class="pad"><span></span><button data-x="0" data-y="-1">▲</button><span></span><button data-x="-1" data-y="0">◀</button><button data-x="0" data-y="1">▼</button><button data-x="1" data-y="0">▶</button></div>';
+ const cv=el.querySelector('canvas'),x=cv.getContext('2d');
+ let s=[[7,7]],d=[1,0],nd=d,f=[10,7],sc=0,dead=0,t0;
+ const dir=(a,b)=>{if(a!=-d[0]||b!=-d[1])nd=[a,b]};
+ on(document,'keydown',e=>{const k={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(k){e.preventDefault();dir(...k)}});
+ el.querySelectorAll('.pad button').forEach(b=>b.onclick=()=>dir(+b.dataset.x,+b.dataset.y));
+ on(cv,'touchstart',e=>t0=e.touches[0]);
+ on(cv,'touchend',e=>{const t=e.changedTouches[0],a=t.clientX-t0.clientX,b=t.clientY-t0.clientY;Math.abs(a)>Math.abs(b)?dir(a>0?1:-1,0):dir(0,b>0?1:-1)});
+ tm(()=>{
+  if(dead)return;d=nd;const h=[(s[0][0]+d[0]+15)%15,(s[0][1]+d[1]+15)%15];
+  if(s.some(p=>p[0]==h[0]&&p[1]==h[1])){dead=1;say(el,'Game over! Score: '+sc);rec('snake',sc);return}
+  s.unshift(h);
+  if(h[0]==f[0]&&h[1]==f[1]){sc++;say(el,'Score: '+sc);f=[Math.random()*15|0,Math.random()*15|0]}else s.pop();
+  x.fillStyle='#2a1520';x.fillRect(0,0,300,300);x.font='18px serif';x.fillText('🍓',f[0]*20,f[1]*20+16);
+  x.fillStyle='#ff6b9d';s.forEach(p=>x.fillRect(p[0]*20+1,p[1]*20+1,18,18));
+ },130)}
+
+function whack(el){
+ let sc=0,t=20,up=-1;
+ el.innerHTML='<p class="st">Tap every heart you see!</p><div class="grid g3"></div>';const g=el.querySelector('.g3');
+ for(let i=0;i<9;i++){const c=mk(g,'cell','',()=>{if(i==up){sc++;up=-1;c.textContent='';say(el,`Hearts: ${sc}. Rounds left: ${t}`)}})}
+ const iv=tm(()=>{
+  t--;if(up>=0)g.children[up].textContent='';up=-1;
+  if(t<=0){clearInterval(iv);say(el,'Time’s up! You caught '+sc+' 💖');rec('whack',sc);return}
+  up=Math.random()*9|0;g.children[up].textContent='💖';say(el,`Hearts: ${sc}. Rounds left: ${t}`);
+ },800)}
+
+function guess(el){
+ const n=1+Math.random()*100|0;let t=7;
+ el.innerHTML='<p class="st">I’m thinking of a number from 1 to 100. You have 7 tries.</p><input type="number" min="1" max="100"><button class="btn">Guess</button>';
+ const i=el.querySelector('input');
+ el.querySelector('button').onclick=()=>{
+  if(!t)return;const v=+i.value;if(!v)return;t--;
+  if(v==n){say(el,'Yes! It was '+n+' 🎉');rec('guess',t+1);t=0}
+  else if(!t)say(el,'Out of tries. It was '+n+'.');
+  else say(el,(v<n?'Higher ⬆️':'Lower ⬇️')+'. '+t+' tries left.');
+  i.value='';
+ }}
+
+function rps(el){
+ const O=['✊','✋','✌️'];let w=0,l=0,busy=0,streak=0;
+ el.innerHTML='<p class="st">First to 3 points wins the match! Pick your move.</p><div class="row arena"><div class="you">✊</div><div class="mu" style="font-size:1.2rem">VS</div><div class="me">✊</div></div><p class="sc" style="text-align:center;font-weight:bold">You 0 : 0 Me</p><div class="row pk"></div>';
+ const Y=el.querySelector('.you'),M=el.querySelector('.me'),sc=el.querySelector('.sc');
+ const go=i=>{
+  if(busy)return;busy=1;const c=Math.random()*3|0;
+  Y.textContent=M.textContent='✊';Y.classList.add('shake');M.classList.add('shake');
+  ['Rock…','Paper…','Scissors…'].forEach((t,k)=>to(()=>say(el,t),k*400));
+  to(()=>{
+   Y.classList.remove('shake');M.classList.remove('shake');Y.textContent=O[i];M.textContent=O[c];
+   const x=(i-c+3)%3;let m;
+   if(x==1){w++;streak++;m='SHOOT! You win this round! 🔥'+(streak>1?' '+streak+' in a row!':'')}
+   else if(x==2){l++;streak=0;m='SHOOT! Point for me 😈'}
+   else m='SHOOT! Tie. Go again 😬';
+   sc.textContent=`You ${w} : ${l} Me`;
+   if(w==3){say(el,'YOU WON THE MATCH! 🏆🎉');rec('rps',(best('rps')||0)+1);return}
+   if(l==3){say(el,'I won the match 😈 Press Play again for a rematch!');return}
+   if(w==2&&l==2)m+=' FINAL ROUND, next point wins it all! 😱';
+   say(el,m);busy=0;
+  },1250);
+ };
+ O.forEach((o,i)=>mk(el.querySelector('.pk'),'cell',o,()=>go(i)));
+}
+
+const QZ=[
+{q:'What funny thing happened on one of our dates?',o:['You accidentally spilled the cheesemosa with sauce on my white shirt','You dropped your milk tea all over the floor','You fell asleep during our movie date','We got lost and walked in circles for an hour'],a:0},
+{q:'What do I call you every day?',o:['Gandahan','Prettiest','Babe','Baby'],a:0},
+{q:'Who said “I love you” first?',o:['I did','You did','We said it at the same time'],a:1},
+{q:'What was the first gift I gave you?',o:['Random gifts for your birthday and graduation','A bouquet of roses on our first date','A Tata stufftoy','A ring'],a:0},
+{q:'Which place do we both want to travel to next year?',o:['Japan','South Korea','Taiwan'],a:2},
+{q:'What is my silly habit that you find cute? Answer freely, there is no wrong answer.',open:1}];
+function quiz(el){
+ let i=0,s=0,ans='',miss=0;const T=QZ.filter(q=>q.o).length;
+ const nx=()=>{
+  miss=0;
+  if(i>=QZ.length){
+   el.innerHTML='<p class="st"></p><p>You said this silly habit of mine is cute:</p><p><i class="ans"></i></p><p class="mu">Take a screenshot and send it to me 💌</p>';
+   say(el,'First-try score: '+s+'/'+T+' 💕');el.querySelector('.ans').textContent='“'+ans+'”';rec('quiz',s);return}
+  const q=QZ[i];
+  el.innerHTML=`<p class="st">${i+1}/${QZ.length}: ${q.q}</p><div class="col"></div><p class="err fb"></p>`;
+  const c=el.querySelector('.col'),fb=el.querySelector('.fb');
+  if(q.o)[...q.o.keys()].sort(()=>Math.random()-.5).forEach(k=>{const b=mk(c,'btn',q.o[k],()=>{
+   if(k==q.a){if(!miss)s++;i++;nx()}
+   else{miss=1;b.disabled=true;b.style.opacity=.4;fb.textContent='Not quite, try again 💭'}
+  })});
+  else{
+   const inp=document.createElement('input');inp.placeholder='Write it here';c.append(inp);
+   mk(c,'btn','Send',()=>{if(!inp.value.trim())return;ans=inp.value.trim();i++;nx()});
+  }
+ };nx()}
+
+const KQ=[
+{q:'What is my favorite food?',o:['Siomai','Sisig','Chicken'],a:1},
+{q:'What is my favorite movie genre?',o:['Romcom','Comedy','Romance'],a:0},
+{q:'What is my favorite view?',o:['City view','Ocean view','Land view'],a:1},
+{q:'What was my childhood nickname? Type it in.',t:'tekla'},
+{q:'Who is my favorite cartoon character?',o:['Stitch','Spongebob','Doraemon'],a:1},
+{q:'What is my mannerism?',o:['Pinching my nose','Combing my hair with my hands','Swiping my face with my hands'],a:0},
+{q:'Which personality of mine do you love the most? Answer freely, there is no wrong answer.',open:1}];
+function knows(el){
+ let i=0,s=0,ans='',miss=0;
+ const nx=()=>{
+  miss=0;
+  if(i>=KQ.length){
+   el.innerHTML='<p class="st"></p><p>You told me you love this about me most:</p><p><i class="ans"></i></p><p class="mu">Take a screenshot and send it to me 💌</p>';
+   say(el,'First-try score: '+s+'/6 💕');el.querySelector('.ans').textContent='“'+ans+'”';rec('knows',s);return}
+  const q=KQ[i];
+  el.innerHTML=`<p class="st">${i+1}/${KQ.length}: ${q.q}</p><div class="col"></div><p class="err fb"></p>`;
+  const c=el.querySelector('.col'),fb=el.querySelector('.fb');
+  if(q.o)q.o.forEach((o,k)=>{const b=mk(c,'btn',o,()=>{
+   if(k==q.a){if(!miss)s++;i++;nx()}
+   else{miss=1;b.disabled=true;b.style.opacity=.4;fb.textContent='Not quite, try again 💭'}
+  })});
+  else{
+   const inp=document.createElement('input');inp.placeholder=q.open?'Write it here':'Type your answer';c.append(inp);
+   mk(c,'btn',q.open?'Send':'Check',()=>{
+    if(q.open){if(!inp.value.trim())return;ans=inp.value.trim();i++;nx();return}
+    if(inp.value.toLowerCase().replace(/[^a-z]/g,'')==q.t){if(!miss)s++;i++;nx()}
+    else{miss=1;fb.textContent='Not quite, try again 💭'}
+   });
+  }
+ };nx()}
+
+function react(el){
+ el.innerHTML='<p class="st">Click the button when it turns green.</p><button class="btn big">Start</button>';
+ const b=el.querySelector('button');let st=0,t0,id;
+ b.onclick=()=>{
+  if(st==0){st=1;b.textContent='Wait…';b.style.background='#e5484d';id=to(()=>{st=2;t0=performance.now();b.textContent='NOW!';b.style.background='#2fb36d'},1000+Math.random()*2500)}
+  else if(st==1){clearTimeout(id);st=0;b.textContent='Too soon! Try again';b.style.background=''}
+  else{const r=Math.round(performance.now()-t0);st=0;b.textContent='Go again';b.style.background='';say(el,r+' ms ⚡');rec('react',r,0)}
+ }}
+
+function simon(el){
+ const C=['#ff6b9d','#6bc5ff','#ffd166','#7bd88f'];let sq=[],i=0,ok=0;
+ el.innerHTML='<p class="st">Press Start and copy the pattern.</p><div class="grid g2"></div><button class="btn">Start</button>';
+ const g=el.querySelector('.g2');
+ const flash=k=>{g.children[k].style.opacity=.3;to(()=>g.children[k].style.opacity=1,250)};
+ const round=()=>{sq.push(Math.random()*4|0);i=0;say(el,'Watch… Level '+sq.length);sq.forEach((k,n)=>to(()=>flash(k),600+n*500));to(()=>{ok=1;say(el,'Your turn!')},600+sq.length*500)};
+ C.forEach((c,k)=>{const b=mk(g,'cell','',()=>{
+  if(!ok)return;flash(k);
+  if(k!=sq[i]){ok=0;say(el,'Oops! You reached level '+(sq.length-1));rec('simon',sq.length-1);return}
+  i++;if(i==sq.length){ok=0;to(round,700)}
+ });b.style.background=c});
+ el.querySelector('.btn').onclick=()=>{sq=[];ok=0;round()}}
+
+function scr(el){
+ const W=['LOVE','HEART','KISS','ROMANCE','FOREVER','SWEET','CUDDLE','FLOWERS','CHOCOLATE','SMILE','SISIG','TAIWAN','GANDAHAN','HONEY','ANGEL','DARLING','SWEETIE','BELOVED','ADORE','CHERISH','PASSION','DESIRE','TENDER','GENTLE','KINDNESS','HAPPY','LAUGHTER','SUNSHINE','MOONLIGHT','STARS','RAINBOW','BUTTERFLY','ROSES','TULIP','DAISY','BOUQUET','VALENTINE','SWEETHEART','PROMISE','TOGETHER','ALWAYS','ENDLESS','DREAMS','WISHES','HUGS','KISSES','CANDLE','DINNER','PICNIC','SUNSET','OCEAN','BEACH','ISLAND','TRAVEL','ADVENTURE','JOURNEY','MEMORIES','PHOTO','SELFIE','GIFT','PRESENT','LETTER','POEM','SONG','MELODY','DANCE','MUSIC','GUITAR','MOVIE','ROMCOM','POPCORN','ICECREAM','COOKIES','STRAWBERRY','CHERRY','CANDY','CAKE','PIZZA','NOODLES','COFFEE','TEDDY','PUPPY','KITTEN','PANDA','BUNNY','CUPID','ARROW','GOLDEN','DIAMOND','WEDDING','SOULMATE','TRUST','FAITH','HOPE','PEACE','WARMTH','SNUGGLE','BLUSH','SPARKLE','MAGIC'].sort(()=>Math.random()-.5);
+ let i=0,s=0;
+ const nx=()=>{
+  if(i>=5){el.innerHTML=`<p class="st">Done! ${s}/5 correct 💖</p>`;rec('scr',s);return}
+  const w=W[i];let z;do z=[...w].sort(()=>Math.random()-.5).join('');while(z==w);
+  el.innerHTML=`<p class="st">Word ${i+1}/5: <b>${z}</b></p><input placeholder="Unscramble it"><button class="btn">Check</button>`;
+  el.querySelector('button').onclick=()=>{if(el.querySelector('input').value.trim().toUpperCase()==w)s++;i++;nx()};
+ };nx()}
+
+function slide(el){
+ let b=[1,2,3,4,5,6,7,8,0],m=0,done=0;
+ el.innerHTML='<p class="st">Put the picture back together. Tap a tile next to the gap.</p><div class="grid g3"></div><input type="file" accept="image/*" multiple hidden><button class="btn ghost up hide">Choose our photos 📷</button><button class="btn ghost pk">Peek</button><img class="pv hide" alt="The full picture" style="display:block;max-width:240px;margin:8px auto;border-radius:14px">';
+ const g=el.querySelector('.g3'),fi=el.querySelector('input'),pv=el.querySelector('.pv');
+ let pic='';
+ const all=[...ld('la_pics',[]),...DEFAULT_PICS].sort(()=>Math.random()-.5);
+ (async()=>{for(const u of all){if(await new Promise(r=>{const i=new Image();i.onload=()=>r(1);i.onerror=()=>r(0);i.src=u})){pic=u;pv.src=u;draw();return}}})();
+ el.querySelector('.up').onclick=()=>fi.click();
+ el.querySelector('.pk').onclick=()=>{if(pic)pv.classList.toggle('hide')};
+ fi.onchange=async()=>{const out=[];for(const f of [...fi.files].slice(0,6)){out.push(await new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=300;const s=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,300,300);res(c.toDataURL('image/jpeg',.8))};im.src=r.result};r.readAsDataURL(f)}))}if(out.length){sv('la_pics',out);open(cur)}};
+ const nb=z=>[z-3,z+3,z%3?z-1:-1,z%3<2?z+1:-1].filter(i=>i>=0&&i<9);
+ for(let k=0;k<80;k++){const z=b.indexOf(0),n=nb(z),j=n[Math.random()*n.length|0];[b[z],b[j]]=[b[j],b[z]]}
+ const draw=()=>b.forEach((v,i)=>{const c=g.children[i];c.style.visibility=v?'visible':'hidden';c.textContent=pic?'':(v||'');c.style.background=pic&&v?`url("${pic}") ${((v-1)%3)*50}% ${Math.floor((v-1)/3)*50}%/300% 300%`:''});
+ for(let i=0;i<9;i++)mk(g,'cell','',()=>{
+  if(done)return;const z=b.indexOf(0);if(!nb(z).includes(i))return;
+  [b[z],b[i]]=[b[i],b[z]];m++;draw();
+  if(b.join()=='1,2,3,4,5,6,7,8,0'){done=1;say(el,'Solved in '+m+' moves! 🎉');rec('slide',m,0)}else say(el,'Moves: '+m);
+ });
+ draw()}
+
+/* ---------- boot ---------- */
+setMode('up');
+(()=>{const e=ld('la_cur',null),u=ld('la_users',{});if(e&&u[e])start(e,u[e].n)})();
+</script></main></body></html>
